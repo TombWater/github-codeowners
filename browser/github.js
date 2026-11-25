@@ -56,15 +56,18 @@ const reviewersCacheKey = () => {
   return `${urlPeriodicCacheKey()}::reviewers=${rows.join(',')}`;
 };
 
-const loadPage = async (url) => {
+// The page's document, or null with the HTTP status when it didn't load
+const loadPageWithStatus = async (url) => {
   const response = await fetch(url, {credentials: 'include'});
   if (!response.ok) {
-    return null;
+    return {doc: null, status: response.status};
   }
   const text = await response.text();
   const doc = new DOMParser().parseFromString(text, 'text/html');
-  return doc;
+  return {doc, status: response.status};
 };
+
+const loadPage = async (url) => (await loadPageWithStatus(url)).doc;
 
 export const getIsMerged = () => {
   const mergedSelectors = [
@@ -796,11 +799,21 @@ export const getFolderOwners = cacheResult(prBaseCacheKey, async () => {
   return (await loadCodeownersFromRef(owner, repo, fallbackRef)) ?? [];
 });
 
+// The orgs whose team pages didn't load, in this tab (see getTeamMembers)
+const TEAMS_UNAVAILABLE_KEY = 'ghco-teamsUnavailable';
+
+// {members}, or {members: null, status} when the team's page didn't load
 const loadTeamMembers = async (org, teamSlug) => {
   const teamMembers = [];
   for (let page = 1, hasNext = true; hasNext; page++) {
     const url = `https://github.com/orgs/${org}/teams/${teamSlug}?page=${page}`;
-    const doc = await loadPage(url);
+    const {doc, status} = await loadPageWithStatus(url);
+    // A first page that didn't load isn't an empty team: no access, the team
+    // is gone, or GitHub failed. A later one did load the first, so it keeps
+    // its members.
+    if (!doc && page === 1) {
+      return {members: null, status};
+    }
     const memberNodes = doc?.querySelectorAll('.member-list-item');
     const members = Array.from(memberNodes || []).map(
       (member) => member.dataset.bulkActionsId
@@ -810,7 +823,7 @@ const loadTeamMembers = async (org, teamSlug) => {
     const next = doc?.querySelector('.next_page');
     hasNext = next && !next.classList.contains('disabled');
   }
-  return teamMembers;
+  return {members: teamMembers};
 };
 
 export const getTeamMembers = cacheResult(
@@ -821,7 +834,33 @@ export const getTeamMembers = cacheResult(
       return new Map();
     }
 
-    const owners = await resolveOwnerTeams(org, folderOwners, loadTeamMembers);
+    // Team pages are shown only to the org's members. When every one of an
+    // org's teams is a 404, later page loads in this tab skip them, each of
+    // which would be another 404; a new tab tries again. One 404 alone may
+    // just be a team gone from the org, and any other failure (a network
+    // error, a 5xx, rate limiting) may pass, so neither counts: skipping
+    // would hide a member's own teams for the rest of the tab.
+    const unavailable = JSON.parse(
+      sessionStorage.getItem(TEAMS_UNAVAILABLE_KEY) ?? '[]'
+    );
+    let tried = 0;
+    let notFound = 0;
+    // loadTeamMembers unless the org is on the unavailable list, counting the
+    // teams tried and the 404s
+    const fetchMembers = async (teamSlug) => {
+      if (unavailable.includes(org)) return [];
+      tried++;
+      const {members, status} = await loadTeamMembers(org, teamSlug);
+      if (status === 404) notFound++;
+      return members ?? [];
+    };
+    const owners = await resolveOwnerTeams(org, folderOwners, fetchMembers);
+    if (tried > 0 && notFound === tried) {
+      sessionStorage.setItem(
+        TEAMS_UNAVAILABLE_KEY,
+        JSON.stringify([...unavailable, org])
+      );
+    }
 
     console.log('[GHCO] Teams', owners);
     return owners;
