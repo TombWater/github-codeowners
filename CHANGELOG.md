@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## [0.9.3] - 2026-11-29
 - **UX** (Browser): The Overview page's Code owners cell's tooltip and hover match GitHub's
 - **UX** (Browser): "See what's new" also dismisses the update banner
 - **Fix**: In orgs you aren't a member of, teams show as "can't be checked" until GitHub reports code owner review complete
