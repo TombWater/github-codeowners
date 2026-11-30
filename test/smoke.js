@@ -394,12 +394,17 @@ async function smokeTest(page) {
         );
       }
       const recommended = $('section[aria-label="Recommended action"]');
-      hook('Recommended action section', recommended);
-      hook(
-        'top box (CondensedForYouContainer)',
-        $(mod('CondensedForYouContainer', 'div'))
-      );
+      const topBox = $(mod('CondensedForYouContainer', 'div'));
+      hook('top box (CondensedForYouContainer)', topBox);
       const section = $('section[aria-label="Code owners"]');
+      // Some closed PRs have no notice (seen on one a bot closed): the box
+      // then holds only our section
+      const boxHasNotice = Array.from(topBox?.children ?? []).some(
+        (child) => child !== section
+      );
+      if (!topBox || boxHasNotice) {
+        hook('Recommended action section', recommended);
+      }
 
       if (prState.state === 'OPEN') {
         const grid = $('section[aria-label="Merge status"]');
@@ -437,8 +442,7 @@ async function smokeTest(page) {
         ours(
           'section is in the top box',
           section?.classList.contains('ghco-overview-for-you') &&
-            recommended &&
-            section.parentElement === recommended.parentElement
+            section.parentElement === (recommended?.parentElement ?? topBox)
         );
       }
       if (prState.conflict) {
