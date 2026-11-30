@@ -85,6 +85,15 @@ react-app div[class*='diff-file-header__'][class*='collapsed__'] {
   --ghco-drawer-theme-color: var(--bgColor-success-muted);
 }
 
+/* Unknown theme (gray): a team whose members can't be read */
+.ghco-label-container:has(.ghco-label--unknown) {
+  --ghco-label-bgColor: var(--bgColor-neutral-muted);
+  --ghco-label-borderColor: var(--borderColor-neutral-muted);
+  --ghco-label-bgColor-hover: var(--bgColor-neutral-emphasis);
+  --ghco-label-borderColor-hover: var(--borderColor-neutral-emphasis);
+  --ghco-drawer-theme-color: var(--bgColor-neutral-muted);
+}
+
 .ghco-label {
   display: inline-block;
   padding: 0 5px;

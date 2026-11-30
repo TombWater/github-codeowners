@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  getCodeOwnersSatisfiedFromMergeBoxData,
   getReviewStatusFromMergeBoxData,
   getReviewersFromMergeBoxData,
   withoutRefOwner,
@@ -161,4 +162,23 @@ test('no base is null', () => {
   assert.equal(withoutRefOwner(undefined), null);
   assert.equal(withoutRefOwner(''), null);
   assert.equal(withoutRefOwner('  '), null);
+});
+
+test('code owners satisfied only by a passing rule that requires them', () => {
+  const satisfied = (rollups) =>
+    getCodeOwnersSatisfiedFromMergeBoxData(mergeBox({rollups}));
+  assert.equal(satisfied([reviewRule('PASSED')]), true);
+  // Fails for another reason only, but the list may be incomplete
+  assert.equal(
+    satisfied([
+      reviewRule('FAILED', {failureReasons: ['more_reviews_required']}),
+    ]),
+    false
+  );
+  assert.equal(
+    satisfied([reviewRule('PASSED', {requiresCodeowners: false})]),
+    false
+  );
+  assert.equal(satisfied([]), false);
+  assert.equal(getCodeOwnersSatisfiedFromMergeBoxData(null), false);
 });

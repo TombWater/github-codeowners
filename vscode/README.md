@@ -39,6 +39,7 @@ To update, pull the latest code and do steps 2 and 3 again. To remove the extens
   - ★ (red): needs your approval
   - ◐: waiting for approval from other owners
   - ✓: approved
+  - ⊖: can't be checked, because you can't see the members of its owner teams
   - Hover a file to see its owners and their team members.
 - **Code Owners view** in the Pull Request panel. It groups the changed files by owner, puts the groups that need your approval first, and shows a summary such as "2 of 3 owner groups approved".
   - Click a team, person or group to open every file those owners can approve, from all groups, in one multi-file diff.
@@ -47,10 +48,10 @@ To update, pull the latest code and do steps 2 and 3 again. To remove the extens
 
 ## Limits
 
-- **The GitHub Pull Requests extension is not a declared dependency**, so VSCode does not install it with this extension. The notification with the **Install or Enable** button replaces the dependency. The reason: VSCode shows the file badges of the extension that registered last first. With a declared dependency, VSCode always starts the GitHub Pull Requests extension first, so its badge provider registers first, and our ★, ◐ or ✓ then shows *before* its M, A or D letter. Because the letters have different widths, our badges would then not align. Without the dependency, this extension usually starts first, registers its badges, and then starts the GitHub Pull Requests extension itself.
+- **The GitHub Pull Requests extension is not a declared dependency**, so VSCode does not install it with this extension. The notification with the **Install or Enable** button replaces the dependency. The reason: VSCode shows the file badges of the extension that registered last first. With a declared dependency, VSCode always starts the GitHub Pull Requests extension first, so its badge provider registers first, and our ★, ◐, ✓ or ⊖ then shows *before* its M, A or D letter. Because the letters have different widths, our badges would then not align. Without the dependency, this extension usually starts first, registers its badges, and then starts the GitHub Pull Requests extension itself.
 - **The badge order is usually, not always, correct.** VSCode can start the GitHub Pull Requests extension first, for example to restore a pull request description or diff tab when it opens a window. Then our badge shows before the M, A or D letter until you reload the window (**Developer: Reload Window**). The log says when this happens. The badges, the view and the diffs work correctly either way.
 - The PR overview page is a webview that belongs to the GitHub Pull Requests extension. Other extensions cannot add content to it, so the summary shows in the Code Owners view instead.
-- Team membership needs the `read:org` scope. If your organization restricts OAuth app access, team members are unknown, and only direct approvals by listed users count.
+- Team membership needs the `read:org` scope. If you aren't a member of the organization, or it restricts OAuth app access, team members are unknown: files those teams own show ⊖ (can't be checked). Unlike in the browser, they don't turn approved when the PR is approved, because GitHub hides the branch's code owner rule from people outside the organization.
 
 ## Development
 

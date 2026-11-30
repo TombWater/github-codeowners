@@ -6,6 +6,7 @@ import {
 import {resolveOwnerTeams} from '../core/teams';
 import {cacheResult} from './utils';
 import {
+  getCodeOwnersSatisfiedFromMergeBoxData,
   getReviewStatusFromMergeBoxData,
   getReviewersFromMergeBoxData,
   withoutRefOwner,
@@ -268,6 +269,10 @@ const fetchMergeBoxData = cacheResult(reviewersCacheKey, async () => {
     return null;
   }
 });
+
+// See getCodeOwnersSatisfiedFromMergeBoxData()
+export const getCodeOwnersSatisfied = async () =>
+  getCodeOwnersSatisfiedFromMergeBoxData(await fetchMergeBoxData());
 
 export const getReviewStatus = async () =>
   isOverviewPage()
@@ -846,13 +851,13 @@ export const getTeamMembers = cacheResult(
     let tried = 0;
     let notFound = 0;
     // loadTeamMembers unless the org is on the unavailable list, counting the
-    // teams tried and the 404s
+    // teams tried and the 404s. null: members unknown
     const fetchMembers = async (teamSlug) => {
-      if (unavailable.includes(org)) return [];
+      if (unavailable.includes(org)) return null;
       tried++;
       const {members, status} = await loadTeamMembers(org, teamSlug);
       if (status === 404) notFound++;
-      return members ?? [];
+      return members;
     };
     const owners = await resolveOwnerTeams(org, folderOwners, fetchMembers);
     if (tried > 0 && notFound === tried) {

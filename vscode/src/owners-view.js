@@ -21,6 +21,8 @@ const color = (id) => new vscode.ThemeColor(id);
 const groupIcon = ({approved, isYours, canApprove}) =>
   approved
     ? new vscode.ThemeIcon('pass-filled', color('charts.green'))
+    : approved === null
+    ? new vscode.ThemeIcon('circle-large-outline')
     : isYours
     ? new vscode.ThemeIcon(
         'star-full',
@@ -29,14 +31,15 @@ const groupIcon = ({approved, isYours, canApprove}) =>
     : new vscode.ThemeIcon('color-mode', color('charts.yellow'));
 
 // Team or person, in the browser extension's label colors: green approved,
-// red waiting on the user, yellow waiting on others. Once the group is
+// red waiting on the user, yellow waiting on others, none for a team whose
+// members can't be seen. Once the group is
 // approved, the owners that didn't approve aren't waited on, so no color.
-const ownerIcon = ({owner, approved, canApprove}, groupApproved) =>
+const ownerIcon = ({owner, approved, unknown, canApprove}, groupApproved) =>
   new vscode.ThemeIcon(
     owner.includes('/') ? 'organization' : 'person',
     approved
       ? color('charts.green')
-      : groupApproved
+      : groupApproved || unknown
       ? undefined
       : canApprove
       ? color('charts.red')
@@ -45,8 +48,14 @@ const ownerIcon = ({owner, approved, canApprove}, groupApproved) =>
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-const ownerState = ({approved, isYours}) =>
-  [approved && 'approved', isYours && 'your team'].filter(Boolean).join(', ');
+const ownerState = ({approved, unknown, isYours}) =>
+  [
+    approved && 'approved',
+    unknown && "members can't be seen",
+    isYours && 'your team',
+  ]
+    .filter(Boolean)
+    .join(', ');
 
 // One member per line: a Markdown hard break is two spaces before \n
 const memberList = (members) => memberLines(members).join('  \n');
@@ -103,6 +112,9 @@ const groupLabel = (info) => {
     };
   }
   if (!info.owners.length) return {label: 'Waiting on any reviewer'};
+  if (info.approved === null) {
+    return {label: `Can't check ${orList(names(info.owners))}`};
+  }
   if (info.canApprove) {
     const yours = `you (${names(info.owners.filter((o) => o.canApprove)).join(
       ', '

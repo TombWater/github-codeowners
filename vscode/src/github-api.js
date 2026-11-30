@@ -111,22 +111,27 @@ query ($org: String!, $slug: String!, $after: String) {
   }
 }`;
 
-// Returns [] when the team can't be read, e.g. the org restricts OAuth apps
+// Returns null when the team can't be read: the user isn't in the org, or
+// the org restricts OAuth apps. A later page that fails keeps the members
+// read so far.
 export const getTeamMembers = async (org, slug) => {
   const members = [];
+  let read = false;
   let after = null;
   try {
     do {
       const data = await graphql(TEAM_QUERY, {org, slug, after});
       const page = data.organization?.team?.members;
       if (!page) break;
+      read = true;
       members.push(...page.nodes.map((n) => n.login));
       after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
     } while (after);
   } catch (e) {
     log(`Team @${org}/${slug} not readable:`, e.message);
   }
-  return members;
+  if (!read) log(`Team @${org}/${slug} not visible`);
+  return read ? members : null;
 };
 
 // Merge base of the PR's base and head, which is what GitHub diffs against

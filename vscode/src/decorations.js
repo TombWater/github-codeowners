@@ -15,11 +15,13 @@ const PR_SCHEMES = new Set(['file', 'filechange', 'pr']);
 // Equal widths keep the PR extension's M/A/D letter before our badge in
 // place. A badge may be 2 characters, so narrower symbols get a Unicode
 // space in front to match ★ (1.016 em in the macOS system font):
-// U+2006 + ✓ = 1.032 em, U+2006 + ◐ (Apple Symbols) = 0.996 em
+// U+2006 + ✓ = 1.032 em, U+2006 + ◐ (Apple Symbols) = 0.996 em,
+// U+2009 + ⊖ = 1.028 em
 const BADGES = {
   yours: '★',
   approved: '\u2006✓',
   waiting: '\u2006◐',
+  unknown: '\u2009⊖',
 };
 
 // VSCode appends this to the PR extension's own hover text after " • " and
@@ -27,6 +29,9 @@ const BADGES = {
 // that line and the owners follow on lines of their own
 const hoverText = ({state, owners, anyApprovers}) => {
   const lines = [`Code owners: ${state}`];
+  if (owners.some((o) => o.unknown)) {
+    lines.push('', "You can't see the members of teams marked ⊖");
+  }
   if (!owners.length) {
     lines.push('', 'Any reviewer can approve');
     if (anyApprovers.length)
@@ -76,6 +81,10 @@ export class OwnerDecorationProvider {
     // user has to act; the PR extension already colors labels by change
     // type and we shouldn't override that everywhere
     if (approved) return new vscode.FileDecoration(BADGES.approved, tooltip);
+    // Depends on teams whose members the user can't see
+    if (approved === null) {
+      return new vscode.FileDecoration(BADGES.unknown, tooltip);
+    }
     if (isYours) {
       return new vscode.FileDecoration(
         BADGES.yours,

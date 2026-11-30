@@ -17,11 +17,18 @@ const teamMembers = new Map([
 ]);
 
 // Two owner groups, three files
-const ownership = ({reviewers = new Map(), user = 'carol', prAuthor} = {}) =>
+const ownership = ({
+  reviewers = new Map(),
+  user = 'carol',
+  prAuthor,
+  members = teamMembers,
+  codeOwnersSatisfied,
+} = {}) =>
   buildOwnershipData({
     folderOwners: parseCodeowners(['* @org/web', '/api/ @org/api']),
     reviewers,
-    teamMembers,
+    teamMembers: members,
+    codeOwnersSatisfied,
     user,
     diffFilesMap: new Map([
       ['d1', 'src/app.js'],
@@ -37,13 +44,18 @@ const status = ({
   reviewStatus,
   isMerged = false,
   isClosed = false,
+  members,
+  codeOwnersSatisfied,
 }) => {
-  const approvalStatus = calculateApprovalStatus(ownership({reviewers}), {
-    approvers: approversOf(reviewers),
-    reviewStatus,
-    isMerged,
-    isClosed,
-  });
+  const approvalStatus = calculateApprovalStatus(
+    ownership({reviewers, members, codeOwnersSatisfied}),
+    {
+      approvers: approversOf(reviewers),
+      reviewStatus,
+      isMerged,
+      isClosed,
+    }
+  );
   return {...approvalStatus, text: describeApprovalStatus(approvalStatus)};
 };
 
@@ -60,13 +72,15 @@ const nothingBlocking = {
 
 test('a group is approved by any of its owners', () => {
   const group = {owners: new Set(['@org/web', '@org/api'])};
-  assert.equal(isGroupApproved(group, new Set(['@org/api'])), true);
-  assert.equal(isGroupApproved(group, new Set(['@other'])), false);
+  const approvedBy = (...owners) => ({ownerApprovals: new Set(owners)});
+  assert.equal(isGroupApproved(group, approvedBy('@org/api')), true);
+  assert.equal(isGroupApproved(group, approvedBy('@other')), false);
 });
 
 test('an ownerless group needs any approval at all', () => {
-  assert.equal(isGroupApproved({owners: null}, new Set()), false);
-  assert.equal(isGroupApproved({owners: null}, new Set(['erin'])), true);
+  const approvedBy = (...owners) => ({ownerApprovals: new Set(owners)});
+  assert.equal(isGroupApproved({owners: null}, approvedBy()), false);
+  assert.equal(isGroupApproved({owners: null}, approvedBy('erin')), true);
 });
 
 test('approvers are the reviewers who approved, sorted', () => {
@@ -229,4 +243,82 @@ test('the PR’s author gets no priority for their own groups', () => {
     sortOwnerGroups(groups, data).map((g) => Array.from(g.owners).join()),
     ['@org/web', '@org/api']
   );
+});
+
+// Teams whose members can't be read: people outside the org
+const apiUnknown = new Map([
+  ['@org/web', ['alice', 'carol']],
+  ['@org/api', null],
+]);
+
+test("a team whose members can't be read is unknown, not unapproved", () => {
+  const s = status({
+    reviewers: new Map([['bob', true]]),
+    reviewStatus: ownersRequired,
+    members: apiUnknown,
+  });
+  assert.equal(s.groupApprovalsReceived, 0);
+  assert.equal(s.groupApprovalsUnknown, 1);
+  assert.match(s.text, /⊖ 1 can't be checked/);
+});
+
+test('GitHub reporting code owners satisfied approves unknown groups', () => {
+  const s = status({
+    reviewers: new Map([
+      ['alice', true],
+      ['bob', true],
+    ]),
+    reviewStatus: nothingBlocking,
+    members: apiUnknown,
+    codeOwnersSatisfied: true,
+  });
+  assert.equal(s.groupApprovalsReceived, 2);
+  assert.equal(s.groupApprovalsUnknown, 0);
+  assert.doesNotMatch(s.text, /can't be checked/);
+});
+
+test('the only unknown owner of a satisfied group is the one that approved', () => {
+  const {ownerApprovals} = ownership({
+    members: apiUnknown,
+    codeOwnersSatisfied: true,
+  });
+  assert.ok(ownerApprovals.has('@org/api'));
+});
+
+test('of several unknown owners, none is named as the approver', () => {
+  const data = buildOwnershipData({
+    folderOwners: parseCodeowners(['* @org/web @org/api']),
+    reviewers: new Map(),
+    teamMembers: new Map([
+      ['@org/web', null],
+      ['@org/api', null],
+    ]),
+    user: 'carol',
+    diffFilesMap: new Map([['d1', 'src/app.js']]),
+    prAuthor: 'erin',
+    codeOwnersSatisfied: true,
+  });
+  assert.equal(data.ownerApprovals.size, 0);
+  const [group] = data.ownerGroupsMap.values();
+  assert.equal(isGroupApproved(group, data), true);
+});
+
+test('code owners satisfied never approves a group of known teams', () => {
+  const s = status({
+    reviewStatus: nothingBlocking,
+    members: apiUnknown,
+    codeOwnersSatisfied: true,
+  });
+  // @org/web is known and nobody in it approved
+  assert.equal(s.groupApprovalsReceived, 1);
+  assert.equal(s.groupApprovalsUnknown, 0);
+});
+
+test("merged PRs don't mention groups that can't be checked", () => {
+  const s = status({
+    reviewStatus: nothingBlocking,
+    members: apiUnknown,
+    isMerged: true,
+  });
+  assert.doesNotMatch(s.text, /can't be checked/);
 });

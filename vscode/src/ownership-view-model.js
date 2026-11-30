@@ -30,9 +30,10 @@ export const describeOwner = (owner, data) => ({
 
 // What one owner group means to the current user, mirroring the merge box.
 // isYours: one of its owners is the user's team (★). canApprove: the user
-// is asked to act, which the PR's author never is.
+// is asked to act, which the PR's author never is. approved: null when it
+// depends on teams whose members the user can't see.
 export const describeGroup = (group, data) => {
-  const approved = isGroupApproved(group, data.ownerApprovals);
+  const approved = isGroupApproved(group, data);
   const owners = group.owners
     ? sortOwners(group.owners, data).map((owner) => describeOwner(owner, data))
     : [];
@@ -49,6 +50,8 @@ export const describeGroup = (group, data) => {
       : 'Any reviewer',
     state: approved
       ? 'Approved'
+      : approved === null
+      ? "Can't be checked"
       : canApprove
       ? 'Needs your approval'
       : 'Needs approval',
@@ -67,7 +70,8 @@ export const groupForPath = (path, data) =>
 export const MAX_TOOLTIP_MEMBERS = 30;
 
 // ★ is membership, as on the browser's labels, also on the user's own PR
-export const ownerMark = (o) => (o.approved ? '✓' : o.isYours ? '★' : '◐');
+export const ownerMark = (o) =>
+  o.approved ? '✓' : o.unknown ? '⊖' : o.isYours ? '★' : '◐';
 
 // Members (from describeMembers) to list, capped, with an "and N more" line:
 // ✓ for those who approved and ★ for the user, as in the browser's drawer

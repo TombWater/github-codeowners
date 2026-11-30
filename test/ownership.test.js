@@ -12,6 +12,7 @@ import {
   isOwnerOfFile,
   isOwnerOfAnyFile,
 } from '../core/ownership.js';
+import {resolveOwnerTeams} from '../core/teams.js';
 
 // Teams as resolveOwnerTeams() returns them: a user owner is a pseudo-team
 // of its own login
@@ -173,4 +174,23 @@ test('without the PR’s files, owning any CODEOWNERS rule counts', () => {
   const data = ownership({diffFilesMap: null});
   assert.equal(isOwnerOfAnyFile('bob', data), true);
   assert.equal(isOwnerOfAnyFile('stranger', data), false);
+});
+
+test("a team that can't be read keeps null members, not a pseudo-team", async () => {
+  const teams = await resolveOwnerTeams(
+    'org',
+    parseCodeowners(['* @org/web @org/api @dave']),
+    async (slug) => (slug === 'web' ? ['alice'] : null)
+  );
+  assert.deepEqual(teams.get('@org/web'), ['alice']);
+  assert.equal(teams.get('@org/api'), null);
+  assert.deepEqual(teams.get('@dave'), ['@dave']);
+});
+
+test('an unknown team is marked unknown until it approves', () => {
+  const data = ownership({
+    teamMembers: new Map([...teamMembers, ['@org/api', null]]),
+  });
+  assert.equal(describeOwner('@org/api', data).unknown, true);
+  assert.equal(describeOwner('@org/web', data).unknown, false);
 });

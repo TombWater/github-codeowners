@@ -30,8 +30,10 @@ Does not require a GitHub access token
   - 🔴 **Red**: Pending your approval
   - 🟡 **Yellow**: Pending approval from others
   - 🟢 **Green**: Approved
+  - ⚪ **Gray**: Can't be checked
   - ★ **Star**: Your team
   - ✓ **Checkmark**: Approved
+  - ⊖ **No access**: You aren't in the team's org, so its approval can't be checked until GitHub reports code owner review complete
 
 See [CHANGELOG.md](CHANGELOG.md) for version history.
 
@@ -49,7 +51,7 @@ Install from [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/gi
 
 An add-on for the [GitHub Pull Requests](https://marketplace.visualstudio.com/items?itemName=GitHub.vscode-pull-request-github) extension shows the same code owner information in VSCode:
 
-- Badges on the pull request's changed files: ★ needs your approval, ◐ waiting on other owners, ✓ approved. Hover a file to see its owners and their team members.
+- Badges on the pull request's changed files: ★ needs your approval, ◐ waiting on other owners, ✓ approved, ⊖ can't be checked. Hover a file to see its owners and their team members.
 - A "Code Owners" view in the Pull Request panel that groups files by owner, with the same approval summary as the Code owners section on GitHub.
 - Click a team or person to open every file they can approve in one multi-file diff.
 

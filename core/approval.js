@@ -1,9 +1,19 @@
 // An owner group is approved when any of its owners (or a team an approver
 // belongs to) approved. A group with no owners needs any approval at all.
-export const isGroupApproved = (group, ownerApprovals) =>
-  group.owners && group.owners.size > 0
-    ? Array.from(group.owners).some((owner) => ownerApprovals.has(owner))
-    : ownerApprovals.size > 0;
+// null: not known, because it depends on teams whose members we can't see,
+// unless GitHub reports every file approved by a code owner.
+export const isGroupApproved = (
+  group,
+  {ownerApprovals, unknownOwners, codeOwnersSatisfied}
+) => {
+  if (!group.owners || group.owners.size === 0) {
+    return ownerApprovals.size > 0;
+  }
+  const owners = Array.from(group.owners);
+  if (owners.some((owner) => ownerApprovals.has(owner))) return true;
+  if (!owners.some((owner) => unknownOwners?.has(owner))) return false;
+  return codeOwnersSatisfied ? true : null;
+};
 
 // Logins that approved, sorted, from a reviewers map (login → approved)
 export const approversOf = (reviewers) =>
@@ -27,14 +37,18 @@ export const calculateApprovalStatus = (
 
   let groupApprovalsReceived = 0;
   let groupApprovalsRequired = 0;
+  let groupApprovalsUnknown = 0;
   let totalFiles = 0;
 
   for (const [, group] of ownerGroupsMap.entries()) {
     groupApprovalsRequired++;
     totalFiles += group.paths.length;
 
-    if (isGroupApproved(group, ownerApprovals)) {
+    const approved = isGroupApproved(group, ownershipData);
+    if (approved) {
       groupApprovalsReceived++;
+    } else if (approved === null) {
+      groupApprovalsUnknown++;
     }
   }
 
@@ -47,6 +61,7 @@ export const calculateApprovalStatus = (
   return {
     groupApprovalsReceived,
     groupApprovalsRequired,
+    groupApprovalsUnknown,
     totalFiles,
     // A closed PR can't merge, so nothing is required of it and no approval
     // it collected beforehand counts as "all required" — without this guard
@@ -63,12 +78,12 @@ export const calculateApprovalStatus = (
 
 // Sort order for owner groups, most urgent for the current user first
 export const getOwnerGroupPriority = (group, ownershipData) => {
-  const {userTeams, ownerApprovals, prAuthor, user} = ownershipData;
+  const {userTeams, prAuthor, user} = ownershipData;
 
   // If there are no specific owners, use user's teams since they are "any reviewer" who can approve
   const owners = Array.from(group.owners || userTeams);
 
-  const approved = isGroupApproved(group, ownerApprovals);
+  const approved = isGroupApproved(group, ownershipData);
 
   // If the user is the PR author, they can't approve their own PR
   if (user !== prAuthor) {
@@ -108,6 +123,7 @@ export const describeApprovalStatusParts = (approvalStatus) => {
   const {
     groupApprovalsReceived,
     groupApprovalsRequired,
+    groupApprovalsUnknown,
     totalFiles,
     ownerApprovalRequired,
     allApprovalsReceived,
@@ -145,7 +161,16 @@ export const describeApprovalStatusParts = (approvalStatus) => {
     reviewText = `${reviewsRequired} ${approvalWord} required by reviewers with write access`;
   }
 
-  return [`${groupText} (${fileText})`, reviewText].filter(Boolean);
+  // Not on a merged PR, which owes nothing more. Short, as it is also the
+  // Overview cell's tooltip: ⊖ points to the labels, whose tooltips say why.
+  const unknownText =
+    groupApprovalsUnknown > 0 && !isMerged
+      ? `⊖ ${groupApprovalsUnknown} can't be checked`
+      : null;
+
+  return [`${groupText} (${fileText})`, reviewText, unknownText].filter(
+    Boolean
+  );
 };
 
 // One-line summary, as shown under the "Code owners" heading

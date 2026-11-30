@@ -5,11 +5,14 @@
 // The review state from the JSON GitHub's own merge box loads
 // (page_data/merge_box). rows: the sidebar's reviewer rows, whose code owner
 // shields still count when the JSON can't say.
-export const getReviewStatusFromMergeBoxData = (data, rows = []) => {
-  const conditions = data?.mergeRequirements?.conditions;
-  const reviewRule = conditions
+const findReviewRule = (data) =>
+  data?.mergeRequirements?.conditions
     ?.flatMap((condition) => condition.ruleRollups ?? [])
     .find((rule) => rule.ruleType === 'PULL_REQUEST');
+
+export const getReviewStatusFromMergeBoxData = (data, rows = []) => {
+  const conditions = data?.mergeRequirements?.conditions;
+  const reviewRule = findReviewRule(data);
   // While a PR has a merge conflict, GitHub lists no rule rollups at all, as
   // for an unprotected base, so the rules are unknown rather than absent
   const rulesUnknown =
@@ -35,6 +38,17 @@ export const getReviewStatusFromMergeBoxData = (data, rows = []) => {
     reviewsBlocking: reviewRule?.result === 'FAILED',
     requiredCount: reviewRule?.metadata?.requiredReviewers ?? null,
   };
+};
+
+// Whether GitHub reports the code owner requirement met: enforced on the base
+// and the review rule passing. Read even by people outside the org, who
+// can't see which team approved. Only a pass counts: a failing rule may
+// leave out a reason it also fails for.
+export const getCodeOwnersSatisfiedFromMergeBoxData = (data) => {
+  const reviewRule = findReviewRule(data);
+  return Boolean(
+    reviewRule?.metadata?.requiresCodeowners && reviewRule.result === 'PASSED'
+  );
 };
 
 // Name → approved from that JSON, for wherever no reviewer rows can be read:

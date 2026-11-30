@@ -34,18 +34,26 @@ const describeOverviewCell = (approvalStatus) => {
   const {
     groupApprovalsReceived: received,
     groupApprovalsRequired: required,
+    groupApprovalsUnknown: unknown,
     ownerApprovalRequired,
     allApprovalsReceived,
   } = approvalStatus;
-  // Same wording as GitHub's Approvals cell beside it
-  if (ownerApprovalRequired && !allApprovalsReceived && received < required) {
+  // Same wording as GitHub's Approvals cell beside it. Groups we can't check
+  // may be required too, so then only what we know.
+  if (
+    ownerApprovalRequired &&
+    !allApprovalsReceived &&
+    !unknown &&
+    received < required
+  ) {
     return `${required - received} still required`;
   }
   return `${received} of ${required} approved`;
 };
 
 // Approved owner groups, then the rest: waiting (yellow) while owner approval
-// holds the merge, otherwise just not approved (gray)
+// holds the merge, otherwise just not approved (gray), then the ones we can't
+// check (gray)
 const createOverviewCellBar = (approvalStatus) => {
   const bar = document.createElement('div');
   bar.classList.add('ghco-mini-status-bar');
@@ -61,16 +69,21 @@ const createOverviewCellBar = (approvalStatus) => {
     return bar;
   }
 
-  const {groupApprovalsReceived, groupApprovalsRequired} = approvalStatus;
+  const {
+    groupApprovalsReceived,
+    groupApprovalsRequired,
+    groupApprovalsUnknown,
+  } = approvalStatus;
   const waiting =
     approvalStatus.ownerApprovalRequired &&
     !approvalStatus.allApprovalsReceived;
   [
     [groupApprovalsReceived, 'success'],
     [
-      groupApprovalsRequired - groupApprovalsReceived,
+      groupApprovalsRequired - groupApprovalsReceived - groupApprovalsUnknown,
       waiting ? 'attention' : 'neutral',
     ],
+    [groupApprovalsUnknown, 'neutral'],
   ]
     .filter(([count]) => count > 0)
     .forEach(([count, tone]) => {

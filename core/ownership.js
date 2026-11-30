@@ -5,7 +5,7 @@ import {findFileOwners} from './codeowners.js';
 export const buildApprovalMaps = (reviewers, teamMembers) => {
   const userTeamsMap = new Map();
   for (const [team, members] of teamMembers.entries()) {
-    for (const member of members) {
+    for (const member of members ?? []) {
       const teams = userTeamsMap.get(member) ?? new Set([member]);
       userTeamsMap.set(member, teams.add(team));
     }
@@ -55,10 +55,26 @@ export const computeHasOwnedFiles = (ownerGroupsMap, folderOwners) =>
     ? [...ownerGroupsMap.values()].some((g) => g.owners !== null)
     : folderOwners.some(({owners}) => owners.size > 0);
 
+// GitHub reports every file approved by a code owner, so in a group that no
+// visible approval covers, an owner whose members we can't see approved.
+// With one such owner, we know which: add it to ownerApprovals. With several,
+// only the group counts as approved (isGroupApproved).
+const inferApprovals = (ownerGroupsMap, ownerApprovals, unknownOwners) => {
+  for (const {owners} of ownerGroupsMap.values()) {
+    if (!owners || [...owners].some((owner) => ownerApprovals.has(owner))) {
+      continue;
+    }
+    const unknown = [...owners].filter((owner) => unknownOwners.has(owner));
+    if (unknown.length === 1) ownerApprovals.add(unknown[0]);
+  }
+};
+
 // The ownershipData object every decorator and view reads. Each extension
 // fetches the inputs its own way (DOM scraping or the GitHub API):
-// reviewers: login → approved; teamMembers: owner → members (see teams.js);
-// diffFilesMap: key → path, or null when the PR's files aren't known
+// reviewers: login → approved; teamMembers: owner → members, null when
+// unknown (see teams.js); diffFilesMap: key → path, or null when the PR's
+// files aren't known; codeOwnersSatisfied: GitHub reports that code owner
+// review is enforced and every file has it
 export const buildOwnershipData = ({
   folderOwners,
   reviewers,
@@ -66,6 +82,7 @@ export const buildOwnershipData = ({
   user,
   diffFilesMap,
   prAuthor,
+  codeOwnersSatisfied = false,
 }) => {
   const {userTeamsMap, ownerApprovals} = buildApprovalMaps(
     reviewers,
@@ -74,12 +91,22 @@ export const buildOwnershipData = ({
   const ownerGroupsMap = diffFilesMap
     ? createOwnerGroupsMap(diffFilesMap, folderOwners)
     : new Map();
+  const unknownOwners = new Set(
+    Array.from(teamMembers.entries())
+      .filter(([, members]) => !members)
+      .map(([owner]) => owner)
+  );
+  if (codeOwnersSatisfied) {
+    inferApprovals(ownerGroupsMap, ownerApprovals, unknownOwners);
+  }
 
   return {
     folderOwners,
     reviewers,
     teamMembers,
     ownerApprovals,
+    unknownOwners,
+    codeOwnersSatisfied,
     user,
     userTeams: userTeamsMap.get(user) ?? new Set([user]),
     userTeamsMap,
@@ -93,13 +120,17 @@ export const buildOwnershipData = ({
 // One owner as the current user sees it. isYours is team membership, the
 // ★ in both extensions, and stays set on the user's own PR so the symbol
 // never changes meaning. canApprove is what asks the user to act: their
-// team, and not the PR's author, who can't approve their own PR.
+// team, and not the PR's author, who can't approve their own PR. unknown:
+// a team whose members we can't see, so its approval can't be either.
 export const describeOwner = (owner, ownershipData) => {
-  const {ownerApprovals, userTeams, user, prAuthor} = ownershipData;
+  const {ownerApprovals, unknownOwners, userTeams, user, prAuthor} =
+    ownershipData;
   const isYours = userTeams.has(owner);
+  const approved = ownerApprovals.has(owner);
   return {
     owner,
-    approved: ownerApprovals.has(owner),
+    approved,
+    unknown: !approved && Boolean(unknownOwners?.has(owner)),
     isYours,
     canApprove: isYours && user !== prAuthor,
   };

@@ -13,10 +13,11 @@ export const createOwnerLabels = ({owners, ownershipData, onOwnerClick}) => {
 
   if (owners?.size > 0) {
     sortOwners(owners, ownershipData).forEach((owner) => {
-      const {approved, isYours} = describeOwner(owner, ownershipData);
+      const {approved, isYours, unknown} = describeOwner(owner, ownershipData);
       const label = createLabel(owner, {
         userOwns: isYours,
         approved,
+        unknown,
         members: describeMembers(teamMembers.get(owner), ownershipData),
         onOwnerClick,
       });
@@ -39,19 +40,30 @@ export const createOwnerLabels = ({owners, ownershipData, onOwnerClick}) => {
   return labels;
 };
 
-const createLabel = (owner, {userOwns, approved, members, onOwnerClick}) => {
+const createLabel = (
+  owner,
+  {userOwns, approved, unknown = false, members, onOwnerClick}
+) => {
   const container = document.createElement('span');
   container.classList.add('ghco-label-container');
 
   const label = document.createElement('button');
   const checkmark = approved ? '✓ ' : '';
-  const star = !userOwns ? '' : approved ? ' ☆' : ' ★';
+  // After the name: the user's relation to the team. ★ in it, ⊖ (circled
+  // minus, "no entry") can't see into it; never both, as membership is
+  // what we can't see.
+  const relation = userOwns ? (approved ? ' ☆' : ' ★') : unknown ? ' ⊖' : '';
 
   label.classList.add('ghco-label');
   label.classList.toggle('ghco-label--user', userOwns);
   label.classList.toggle('ghco-label--approved', approved);
+  label.classList.toggle('ghco-label--unknown', unknown);
+  if (unknown) {
+    label.title =
+      "You can't see this team's members, so its approval can't be checked";
+  }
 
-  label.textContent = `${checkmark}${owner}${star}`;
+  label.textContent = `${checkmark}${owner}${relation}`;
   label.dataset.owner = owner;
 
   // Store the callback on the element to be used by the delegated listener

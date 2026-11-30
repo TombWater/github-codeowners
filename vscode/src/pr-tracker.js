@@ -91,6 +91,13 @@ const loadOwnershipData = async (owner, repo, number) => {
     user: pr.viewer,
     diffFilesMap: new Map(pr.files.map(({path}) => [path, path])),
     prAuthor: pr.author?.login,
+    // The rule enforces code owner review, and every required review is in.
+    // Only the rule counts: owners requested as code owners say nothing
+    // about enforcement. GitHub hides it from people outside the org.
+    codeOwnersSatisfied: Boolean(
+      pr.baseRef?.refUpdateRule?.requiresCodeOwnerReviews &&
+        pr.reviewDecision === 'APPROVED'
+    ),
   });
   // For the view's short owner names
   ownershipData.org = owner;

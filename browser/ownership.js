@@ -31,6 +31,11 @@ export const getPrOwnershipData = async () => {
 
   const diffFilesMap = await github.getDiffFilesMap();
 
+  // Only needed for teams whose members we can't see
+  const codeOwnersSatisfied =
+    Array.from(teamMembers.values()).some((members) => !members) &&
+    (await github.getCodeOwnersSatisfied());
+
   return buildOwnershipData({
     folderOwners,
     reviewers,
@@ -38,5 +43,6 @@ export const getPrOwnershipData = async () => {
     user: getUserLogin(),
     diffFilesMap,
     prAuthor,
+    codeOwnersSatisfied,
   });
 };

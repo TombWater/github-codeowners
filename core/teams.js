@@ -1,6 +1,7 @@
 // Map every CODEOWNERS owner to its members. Teams in `org` are resolved with
-// `fetchMembers(slug)`; anything else (a user, an email, another org's
-// team) becomes a pseudo-team containing only itself.
+// `fetchMembers(slug)`, which returns null for a team it can't read: its
+// members stay null, unknown, never an empty team. Anything else (a user, an
+// email, another org's team) becomes a pseudo-team containing only itself.
 export const resolveOwnerTeams = async (org, folderOwners, fetchMembers) => {
   const allOwners = Array.from(
     new Set(folderOwners.flatMap(({owners}) => Array.from(owners)))
@@ -18,5 +19,10 @@ export const resolveOwnerTeams = async (org, folderOwners, fetchMembers) => {
     )
   );
 
-  return new Map(allOwners.map((name) => [name, orgTeams.get(name) || [name]]));
+  return new Map(
+    allOwners.map((name) => [
+      name,
+      orgTeams.has(name) ? orgTeams.get(name) : [name],
+    ])
+  );
 };
