@@ -11,7 +11,9 @@ export const debounce = (fn, wait) => {
 };
 
 // Cache just one result, and call fn again when the key changes. cacheKey gets
-// fn's arguments. An async fn caches its promise, so callers share a fetch.
+// fn's arguments. An async fn caches its promise, so callers share a fetch;
+// a promise that rejects is forgotten, so the next call tries again instead
+// of failing until the key changes.
 //
 // Every cache of ours goes through this, with a named key function: the
 // `...CacheKey` functions at the top of github.js, where a new one joins them.
@@ -24,9 +26,13 @@ export const cacheResult = (cacheKey, fn) => {
   return (...args) => {
     const newKey = cacheKey(...args);
     if (newKey !== key) {
-      value = fn(...args);
+      const result = fn(...args);
       // Only after fn returns: if it throws, the next call tries again
+      value = result;
       key = newKey;
+      result?.catch?.(() => {
+        if (value === result) key = undefined;
+      });
     }
     return value;
   };

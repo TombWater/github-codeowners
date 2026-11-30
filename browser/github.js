@@ -59,8 +59,14 @@ const reviewersCacheKey = () => {
 };
 
 // The page's document, or null with the HTTP status when it didn't load
+// (status null: a network error, never mistaken for a 404)
 const loadPageWithStatus = async (url) => {
-  const response = await fetch(url, {credentials: 'include'});
+  let response;
+  try {
+    response = await fetch(url, {credentials: 'include'});
+  } catch (e) {
+    return {doc: null, status: null};
+  }
   if (!response.ok) {
     return {doc: null, status: response.status};
   }
