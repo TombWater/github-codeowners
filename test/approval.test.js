@@ -9,6 +9,7 @@ import {
   describeApprovalStatus,
   describeApprovalStatusParts,
   sortOwnerGroups,
+  getOwnerGroupPriority,
 } from '../core/approval.js';
 
 const teamMembers = new Map([
@@ -321,4 +322,27 @@ test("merged PRs don't mention groups that can't be checked", () => {
     isMerged: true,
   });
   assert.doesNotMatch(s.text, /can't be checked/);
+});
+
+test('without write access, "any reviewer" files are not the user\'s', () => {
+  const data = (canWrite) =>
+    buildOwnershipData({
+      folderOwners: parseCodeowners(['/api/ @org/api']),
+      reviewers: new Map(),
+      teamMembers,
+      user: 'carol',
+      diffFilesMap: new Map([
+        ['d1', 'src/app.js'],
+        ['d2', 'api/server.js'],
+      ]),
+      prAuthor: 'erin',
+      canWrite,
+    });
+  const anyGroup = (d) =>
+    Array.from(d.ownerGroupsMap.values()).find((g) => !g.owners);
+  // Not known: as before, the user's (red ★ first)
+  assert.equal(getOwnerGroupPriority(anyGroup(data(null)), data(null)), 0);
+  assert.equal(getOwnerGroupPriority(anyGroup(data(true)), data(true)), 0);
+  // Like other people's groups that still need approval
+  assert.equal(getOwnerGroupPriority(anyGroup(data(false)), data(false)), 3);
 });

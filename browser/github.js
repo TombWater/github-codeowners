@@ -6,6 +6,7 @@ import {
 import {resolveOwnerTeams} from '../core/teams';
 import {cacheResult} from './utils';
 import {
+  getCanWriteFromMergeBoxData,
   getCodeOwnersSatisfiedFromMergeBoxData,
   getReviewStatusFromMergeBoxData,
   getReviewersFromMergeBoxData,
@@ -269,6 +270,10 @@ const fetchMergeBoxData = cacheResult(reviewersCacheKey, async () => {
     return null;
   }
 });
+
+// See getCanWriteFromMergeBoxData()
+export const getCanWrite = async () =>
+  getCanWriteFromMergeBoxData(await fetchMergeBoxData());
 
 // See getCodeOwnersSatisfiedFromMergeBoxData()
 export const getCodeOwnersSatisfied = async () =>

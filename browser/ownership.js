@@ -22,11 +22,12 @@ export const getPrOwnershipData = async () => {
   }
 
   // Get these every time to invalidate their cache when needed
-  let reviewers, teamMembers, prAuthor;
-  [reviewers, teamMembers, prAuthor] = await Promise.all([
+  let reviewers, teamMembers, prAuthor, canWrite;
+  [reviewers, teamMembers, prAuthor, canWrite] = await Promise.all([
     github.getReviewers(),
     github.getTeamMembers(folderOwners),
     github.getPrAuthor(),
+    github.getCanWrite(),
   ]);
 
   const diffFilesMap = await github.getDiffFilesMap();
@@ -44,5 +45,6 @@ export const getPrOwnershipData = async () => {
     diffFilesMap,
     prAuthor,
     codeOwnersSatisfied,
+    canWrite,
   });
 };

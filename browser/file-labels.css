@@ -85,8 +85,10 @@ react-app div[class*='diff-file-header__'][class*='collapsed__'] {
   --ghco-drawer-theme-color: var(--bgColor-success-muted);
 }
 
-/* Unknown theme (gray): a team whose members can't be read */
-.ghco-label-container:has(.ghco-label--unknown) {
+/* Gray: a team whose members can't be read, or "any reviewer" for a user
+   who can't approve */
+.ghco-label-container:has(.ghco-label--unknown),
+.ghco-label-container:has(.ghco-label--muted) {
   --ghco-label-bgColor: var(--bgColor-neutral-muted);
   --ghco-label-borderColor: var(--borderColor-neutral-muted);
   --ghco-label-bgColor-hover: var(--bgColor-neutral-emphasis);

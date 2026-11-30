@@ -24,10 +24,13 @@ export const createOwnerLabels = ({owners, ownershipData, onOwnerClick}) => {
       labels.push(label);
     });
   } else {
-    // Anyone with write access can approve, so it counts as the user's
+    // Anyone with write access can approve, so it counts as the user's,
+    // unless they have none: then it's gray, as nothing is theirs to do
+    const cantApprove = ownershipData.canWrite === false;
     const label = createLabel('any reviewer', {
-      userOwns: true,
+      userOwns: !cantApprove,
       approved: ownerApprovals.size > 0,
+      cantApprove,
       members: describeMembers(
         anyReviewerApprovers(ownershipData),
         ownershipData
@@ -42,7 +45,14 @@ export const createOwnerLabels = ({owners, ownershipData, onOwnerClick}) => {
 
 const createLabel = (
   owner,
-  {userOwns, approved, unknown = false, members, onOwnerClick}
+  {
+    userOwns,
+    approved,
+    unknown = false,
+    cantApprove = false,
+    members,
+    onOwnerClick,
+  }
 ) => {
   const container = document.createElement('span');
   container.classList.add('ghco-label-container');
@@ -58,9 +68,12 @@ const createLabel = (
   label.classList.toggle('ghco-label--user', userOwns);
   label.classList.toggle('ghco-label--approved', approved);
   label.classList.toggle('ghco-label--unknown', unknown);
+  label.classList.toggle('ghco-label--muted', cantApprove && !approved);
   if (unknown) {
     label.title =
       "You can't see this team's members, so its approval can't be checked";
+  } else if (cantApprove && !approved) {
+    label.title = 'You need write access to approve these files';
   }
 
   label.textContent = `${checkmark}${owner}${relation}`;

@@ -78,15 +78,20 @@ export const calculateApprovalStatus = (
 
 // Sort order for owner groups, most urgent for the current user first
 export const getOwnerGroupPriority = (group, ownershipData) => {
-  const {userTeams, prAuthor, user} = ownershipData;
+  const {userTeams, prAuthor, user, canWrite} = ownershipData;
 
-  // If there are no specific owners, use user's teams since they are "any reviewer" who can approve
-  const owners = Array.from(group.owners || userTeams);
+  // If there are no specific owners, use user's teams since they are "any
+  // reviewer" who can approve, unless they have no write access
+  const owners = group.owners
+    ? Array.from(group.owners)
+    : canWrite === false
+    ? []
+    : Array.from(userTeams);
 
   const approved = isGroupApproved(group, ownershipData);
 
   // If the user is the PR author, they can't approve their own PR
-  if (user !== prAuthor) {
+  if (user !== prAuthor && owners.length > 0) {
     const userOnlyOwner = owners.every((owner) => userTeams.has(owner));
     const userOwns = owners.some((owner) => userTeams.has(owner));
 

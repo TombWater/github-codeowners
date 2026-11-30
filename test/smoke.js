@@ -176,6 +176,8 @@ async function smokeTest(page) {
                 // Merged and closed PRs list no conditions
                 conflict: conflict ? conflict.result === 'FAILED' : null,
                 base: pr.baseRefName,
+                // Write access, for "any reviewer" (getCanWriteFromMergeBoxData)
+                canDismissReviews: pr.viewerCanDismissReviews,
               };
             })
           );
@@ -328,9 +330,14 @@ async function smokeTest(page) {
     },
 
     // The Overview and the classic page
-    conversation: () => {
+    conversation: (prState) => {
       const {$$, start} = window.__ghcoSmoke;
-      const {results, ours} = start();
+      const {results, hook, ours} = start();
+      hook(
+        'merge_box viewerCanDismissReviews',
+        typeof prState.canDismissReviews === 'boolean',
+        `${prState.canDismissReviews}`
+      );
       const sections = $$('section[aria-label="Code owners"]');
       ours(
         'one Code owners section',

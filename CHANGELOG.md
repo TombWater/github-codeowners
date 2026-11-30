@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **UX** (Browser): The Overview page's Code owners cell's tooltip and hover match GitHub's
 - **UX** (Browser): "See what's new" also dismisses the update banner
 - **Fix**: In orgs you aren't a member of, teams show as "can't be checked" until GitHub reports code owner review complete
+- **Fix**: Files any reviewer can approve no longer show as needing your approval when you don't have write access to the repository
+- **Fix** (Browser): Changed files with no owner in CODEOWNERS show an "any reviewer" label on the files page, as in the Code owners section
 
 ## [0.9.2] - 2026-11-25
 - **Fix** (Browser): The Code owners section shows again on the Overview page of merged and closed PRs

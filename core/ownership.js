@@ -74,7 +74,8 @@ const inferApprovals = (ownerGroupsMap, ownerApprovals, unknownOwners) => {
 // reviewers: login → approved; teamMembers: owner → members, null when
 // unknown (see teams.js); diffFilesMap: key → path, or null when the PR's
 // files aren't known; codeOwnersSatisfied: GitHub reports that code owner
-// review is enforced and every file has it
+// review is enforced and every file has it; canWrite: the user has write
+// access, so can approve as "any reviewer" (null: not known)
 export const buildOwnershipData = ({
   folderOwners,
   reviewers,
@@ -83,6 +84,7 @@ export const buildOwnershipData = ({
   diffFilesMap,
   prAuthor,
   codeOwnersSatisfied = false,
+  canWrite = null,
 }) => {
   const {userTeamsMap, ownerApprovals} = buildApprovalMaps(
     reviewers,
@@ -107,6 +109,7 @@ export const buildOwnershipData = ({
     ownerApprovals,
     unknownOwners,
     codeOwnersSatisfied,
+    canWrite,
     user,
     userTeams: userTeamsMap.get(user) ?? new Set([user]),
     userTeamsMap,

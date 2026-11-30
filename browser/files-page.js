@@ -281,16 +281,13 @@ const decorateFileHeader = (
     // File header exists but path not available yet (lazy loading or placeholder)
     return;
   }
-  const {owners} = findFileOwners(path, folderOwners) || {};
+  // No CODEOWNERS entry: "any reviewer", as in the merge box
+  const {owners} = findFileOwners(path, folderOwners) || {owners: new Set()};
 
   // Remove any previous owners decoration
   node.parentNode.querySelectorAll('.ghco-decoration').forEach((decoration) => {
     decoration.remove();
   });
-
-  if (!owners) {
-    return;
-  }
 
   // Create the new owners decoration containing labels for each owner
   const decoration = document.createElement('div');

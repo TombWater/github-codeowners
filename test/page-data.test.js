@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  getCanWriteFromMergeBoxData,
   getCodeOwnersSatisfiedFromMergeBoxData,
   getReviewStatusFromMergeBoxData,
   getReviewersFromMergeBoxData,
@@ -181,4 +182,21 @@ test('code owners satisfied only by a passing rule that requires them', () => {
   );
   assert.equal(satisfied([]), false);
   assert.equal(getCodeOwnersSatisfiedFromMergeBoxData(null), false);
+});
+
+test('write access from whether the user can dismiss reviews', () => {
+  const canWrite = (pullRequest) =>
+    getCanWriteFromMergeBoxData(mergeBox({pullRequest}));
+  assert.equal(canWrite({viewerCanDismissReviews: true}), true);
+  // An outside author can still update and close their own PR
+  assert.equal(
+    canWrite({
+      viewerCanDismissReviews: false,
+      viewerCanUpdate: true,
+      viewerCanClose: true,
+    }),
+    false
+  );
+  assert.equal(canWrite({}), null);
+  assert.equal(getCanWriteFromMergeBoxData(null), null);
 });

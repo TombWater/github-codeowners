@@ -51,6 +51,14 @@ export const getCodeOwnersSatisfiedFromMergeBoxData = (data) => {
   );
 };
 
+// Whether the user has write access to the repository, and so can approve:
+// dismissing reviews takes write access, unlike updating or closing the PR,
+// which its author can do without. null when the JSON didn't load.
+export const getCanWriteFromMergeBoxData = (data) => {
+  const canDismiss = data?.pullRequest?.viewerCanDismissReviews;
+  return typeof canDismiss === 'boolean' ? canDismiss : null;
+};
+
 // Name → approved from that JSON, for wherever no reviewer rows can be read:
 // the Overview's sidebar fills in late (or may change shape), and a fetched
 // conversation page may not be the classic one we ask for. Teams by display

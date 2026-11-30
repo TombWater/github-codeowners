@@ -35,6 +35,7 @@ const PR_QUERY = `
 query ($owner: String!, $repo: String!, $number: Int!, $after: String) {
   viewer { login }
   repository(owner: $owner, name: $repo) {
+    viewerPermission
     pullRequest(number: $number) {
       state
       merged
@@ -64,19 +65,24 @@ query ($owner: String!, $repo: String!, $number: Int!, $after: String) {
 }`;
 
 export const getPullRequest = async (owner, repo, number) => {
-  let pr, viewer;
+  let pr, viewer, permission;
   const files = [];
   let after = null;
   do {
     const data = await graphql(PR_QUERY, {owner, repo, number, after});
     viewer ??= data.viewer;
+    permission ??= data.repository.viewerPermission;
     pr ??= data.repository.pullRequest;
     const page = data.repository.pullRequest.files;
     files.push(...page.nodes);
     after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
   } while (after);
 
-  return {...pr, files, viewer: viewer.login};
+  // Write access or more, which approving takes; null when not known
+  const canWrite = permission
+    ? ['WRITE', 'MAINTAIN', 'ADMIN'].includes(permission)
+    : null;
+  return {...pr, files, viewer: viewer.login, canWrite};
 };
 
 // Text of the first CODEOWNERS file found on `ref`, in GitHub's lookup order
